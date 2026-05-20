@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบใบอนุญาตใช้รถยนต์ส่วนกลาง - เทศบาลตำบลปากน้ำท่าเรือ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen py-6 px-4">
+
+    <!-- ส่วนติดต่อผู้ใช้หลัก (ซ่อนเมื่อพิมพ์) -->
+    <div class="max-w-7xl mx-auto space-y-6 no-print">
+        <!-- หัวข้อระบบ -->
+        <div class="bg-blue-600 text-white p-6 rounded-2xl shadow-md text-center relative overflow-hidden">
+            <h1 class="text-2xl font-bold">ระบบใบอนุญาตใช้รถยนต์ส่วนกลาง (แบบที่ ๓)</h1>
+            <p class="text-blue-100 mt-1">เทศบาลตำบลปากน้ำท่าเรือ จังหวัดระนอง</p>
+            <div class="absolute right-4 top-4 bg-blue-700 px-3 py-1 rounded-full text-xs font-semibold">
+                เวอร์ชัน 1.3 (ระบบสมบูรณ์พร้อมพิมพ์ PDF)
+            </div>
+        </div>
+
+        <!-- แผงจำลองสถานะ Workflow -->
+        <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <span class="font-semibold text-amber-800 text-sm block">🔄 จำลองสถานะผู้ใช้งาน (สำหรับทดสอบ Workflow):</span>
+                <span class="text-xs text-amber-600">คลิกเพื่อเปลี่ยนสิทธิ์ในการดูหน้าจอและการกดอนุมัติในแต่ละขั้นตอน</span>
+            </div>
+            <div class="flex flex-wrap gap-2" id="role-selector">
+                <button onclick="switchRole('User')" id="btn-role-User" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-sm">1. ผู้ขออนุญาต (เจ้าหน้าที่)</button>
+                <button onclick="switchRole('Head')" id="btn-role-Head" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border">2. หัวหน้างาน (คุณฐิติมา)</button>
+                <button onclick="switchRole('Deputy')" id="btn-role-Deputy" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border">3. ปลัดเทศบาล (คุณวัชรวิชญ์)</button>
+                <button onclick="switchRole('Approver')" id="btn-role-Approver" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border">4. ผู้อนุมัติ (คุณวุฒิพงษ์)</button>
+            </div>
+        </div>
+
+        <!-- แผงควบคุมระบบ (จัดการข้อมูลบุคลากรและรถยนต์) -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="text-md font-bold text-slate-800 flex items-center gap-2 border-b pb-2">⚙️ แผงควบคุมระบบ: จัดการรายชื่อบุคลากรและรถยนต์ส่วนกลาง</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- จัดการบุคลากร -->
+                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between space-y-3">
+                    <div>
+                        <span class="text-xs font-bold text-blue-600 uppercase block mb-2">👤 เพิ่มรายชื่อบุคลากรใหม่</span>
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <input type="text" id="setup-user-name" placeholder="ชื่อ-นามสกุล" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            <input type="text" id="setup-user-position" placeholder="ตำแหน่ง" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        </div>
+                        <button type="button" onclick="addUser()" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 rounded-lg font-semibold transition-colors shadow-sm">➕ บันทึกรายชื่อเข้า Dropdown</button>
+                    </div>
+                    <div class="border-t pt-2 mt-2">
+                        <span class="text-[11px] font-semibold text-slate-500 block mb-1">รายชื่อปัจจุบันในระบบ (คลิกเพื่อลบ):</span>
+                        <div id="user-badges-container" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- จัดการยานพาหนะ -->
+                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between space-y-3">
+                    <div>
+                        <span class="text-xs font-bold text-emerald-600 uppercase block mb-2">🚗 เพิ่มทะเบียนรถยนต์ส่วนกลาง</span>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="setup-vehicle-plate" placeholder="เช่น รถยนต์นั่ง TOYOTA กข-1234" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        </div>
+                        <button type="button" onclick="addVehicle()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2 rounded-lg font-semibold transition-colors shadow-sm">➕ บันทึกทะเบียนรถเข้า Dropdown</button>
+                    </div>
+                    <div class="border-t pt-2 mt-2">
+                        <span class="text-[11px] font-semibold text-slate-500 block mb-1">ทะเบียนรถปัจจุบันในระบบ (คลิกเพื่อลบ):</span>
+                        <div id="vehicle-badges-container" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ฟอร์มและตารางข้อมูล -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- คอลัมน์ฟอร์มกรอกคำขอ -->
+            <div id="panel-form" class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="text-lg font-bold text-slate-800 border-b pb-2">🧾 กรอกแบบฟอร์มขอใช้รถ</h2>
+                <form id="carRequestForm" onsubmit="submitForm(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">เลือกชื่อผู้ขออนุญาต</label>
+                        <select id="form-user-select" onchange="updatePositionField()" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">ตำแหน่ง (ดึงอัตโนมัติ)</label>
+                        <input type="text" id="form-position" readonly placeholder="ตำแหน่งงานจะขึ้นตามชื่อที่เลือก" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-500 cursor-not-allowed outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">รถยนต์หมายเลขทะเบียน</label>
+                        <select id="form-vehicle" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">ไปสถานที่</label>
+                        <input type="text" id="form-destination" required placeholder="ระบุสถานที่ปลายทางที่ไป" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">จำนวนผู้โดยสาร (มีคนนั่ง)</label>
+                        <input type="number" id="form-passengers" min="1" required placeholder="จำนวนคน" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">วัตถุประสงค์ (เพื่อ)</label>
+                        <textarea id="form-purpose" rows="2" required placeholder="ระบุวัตถุประสงค์และภารกิจ" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                    </div>
+                    <div class="grid grid-cols-1 gap-2">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">วันและเวลาไป</label>
+                            <input type="datetime-local" id="form-start" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">วันและเวลากลับ</label>
+                            <input type="datetime-local" id="form-end" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors text-sm shadow-sm">
+                        🚀 ส่งคำขอเข้าสู่ระบบ Workflow
+                    </button>
+                </form>
+            </div>
+
+            <!-- กล่องแจ้งเตือนเมื่อเปลี่ยนสิทธิ์การเข้าถึง (ซ่อนฟอร์มเมื่อไม่ใช่แท็บผู้ขอรถ) -->
+            <div id="panel-form-disabled" class="hidden lg:col-span-1 bg-slate-50 p-6 rounded-2xl border border-dashed border-slate-300 flex flex-col items-center justify-center text-center p-8 space-y-2">
+                <span class="text-3xl">🔒</span>
+                <h3 class="font-semibold text-slate-700">หน้าต่างนี้สำหรับผู้ขอรถเท่านั้น</h3>
+                <p class="text-xs text-slate-400">กรุณาสลับบทบาทกลับเป็น "ผู้ขออนุญาต" หากต้องการเพิ่มใบคำขอใหม่</p>
+            </div>
+
+            <!-- ตารางแสดงรายการคำขอ -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col h-full">
+                <h2 class="text-lg font-bold text-slate-800 border-b pb-2 mb-4">📋 รายการคำขอ & ติดตามสถานะกระบวนการ</h2>
+                <div class="overflow-x-auto flex-grow">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 uppercase text-xs border-b border-slate-200">
+                                <th class="py-3 px-4 font-semibold">ผู้ขอ / รายละเอียด</th>
+                                <th class="py-3 px-4 font-semibold">กำหนดการเดินทาง</th>
+                                <th class="py-3 px-4 font-semibold">สถานะปัจจุบัน</th>
+                                <th class="py-3 px-4 font-semibold text-center">การดำเนินการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="request-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ส่วนของ PDF Template (จะถูกซ่อนไว้ในหน้าจอหลัก แต่ใช้ตอนสร้างรายงาน PDF เท่านั้น) -->
+    <div id="pdf-template-container" class="hidden">
+        <div id="pdf-content" class="bg-white text-black p-12 mx-auto" style="width: 210mm; min-height: 297mm; font-size: 14pt; line-height: 1.8;">
+            <div class="text-center font-bold text-xl mb-4">ใบอนุญาตใช้รถยนต์ส่วนกลาง</div>
+            <div class="text-right mb-6">
+                วันที่ <span id="pdf-day">.....</span> เดือน <span id="pdf-month">..........</span> พ.ศ. <span id="pdf-year">.......</span>
+            </div>
+            
+            <div class="mb-2">เรียน นายกเทศมนตรีตำบลปากน้ำท่าเรือ</div>
+            <div class="indent-12 mb-2">
+                ข้าพเจ้า <span id="pdf-name" class="font-bold border-b border-dotted border-black px-2">........................................</span> 
+                ตำแหน่ง <span id="pdf-position" class="font-bold border-b border-dotted border-black px-2">........................................</span>
+            </div>
+            <div class="mb-2">
+                ขออนุญาตใช้รถยนต์ หมายเลขทะเบียน <span id="pdf-vehicle" class="font-bold border-b border-dotted border-black px-2">........................................</span>
+                ไป <span id="pdf-destination" class="font-bold border-b border-dotted border-black px-2">..................................................</span>
+            </div>
+            <div class="mb-2">
+                เพื่อ <span id="pdf-purpose" class="font-bold border-b border-dotted border-black px-2">.................................................................................................................................................</span>
+            </div>
+            <div class="mb-6">
+                มีคนนั่ง <span id="pdf-passengers" class="font-bold border-b border-dotted border-black px-2">......</span> คน 
+                ในวันที่ <span id="pdf-start" class="font-bold border-b border-dotted border-black px-2">........................................</span> 
+                ถึง วันที่ <span id="pdf-end" class="font-bold border-b border-dotted border-black px-2">........................................</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-8 text-center mt-8 mb-8">
+                <div></div>
+                <div class="space-y-1">
+                    <div>(ลงชื่อ) <span id="pdf-sig-user" class="italic text-blue-600 font-bold px-4">........................</span> ผู้ขออนุญาต</div>
+                    <div class="text-md">(<span id="pdf-name-sub">........................</span>)</div>
+                </div>
+            </div>
+
+            <hr class="border-black my-6">
+
+            <div class="grid grid-cols-2 gap-8 text-sm mt-4" style="font-size: 12pt;">
+                <div class="space-y-4">
+                    <div class="font-bold text-md">ความเห็นของหัวหน้าหน่วยงาน</div>
+                    <div class="italic text-slate-700 min-h-[40px]" id="pdf-comment-head">รอการตรวจสอบ...</div>
+                    <div class="mt-4">
+                        (ลงชื่อ) <span id="pdf-sig-head" class="italic text-blue-600 font-bold">........................</span><br>
+                        (นางฐิติมา ชุมนุม)<br>
+                        หัวหน้าสำนักปลัด รักษาราชการแทน<br>
+                        ผู้อำนวยการกองสาธารณสุขและสิ่งแวดล้อม
+                    </div>
+                </div>
+                <div class="space-y-4 border-l border-black pl-4">
+                    <div class="font-bold text-md">การกลั่นกรองของผู้บังคับบัญชา</div>
+                    <div class="italic text-slate-700 min-h-[40px]" id="pdf-comment-deputy">รอการเห็นชอบ...</div>
+                    <div class="mt-4">
+                        (ลงชื่อ) <span id="pdf-sig-deputy" class="italic text-blue-600 font-bold">........................</span><br>
+                        (นายวัชรวิชญ์ ปฐมเมธีพัฒน์)<br>
+                        รองปลัดเทศบาล รักษาราชการแทน<br>
+                        ปลัดเทศบาลตำบลปากน้ำท่าเรือ
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-black my-6">
+
+            <div class="mt-4 p-4 border border-black rounded-lg">
+                <div class="font-bold text-center mb-2">ความเห็นนายกเทศมนตรีตำบลปากน้ำท่าเรือ</div>
+                <div class="mb-4 text-center font-bold" id="pdf-final-decision">
+                    [ ] อนุญาต &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ ] ไม่อนุญาต เพราะ ........................................
+                </div>
+                <div class="text-center mt-6">
+                    (ลงชื่อ) <span id="pdf-sig-approver" class="italic text-blue-600 font-bold">........................................</span> ผู้อนุญาต<br>
+                    (นายวุฒิพงษ์ นาวาลอย)<br>
+                    รองนายกเทศมนตรี ปฏิบัติราชการแทน<br>
+                    นายกเทศมนตรีตำบลปากน้ำท่าเรือ
+                </div>
+            </div>
+            
+            <div class="text-right text-xs mt-12 text-slate-400">แบบที่ ๓</div>
+        </div>
+    </div>
+
+<script>
+        // 1. ฐานข้อมูลเริ่มต้นของบุคลากร
+        const defaultUsers = [
+            { name: "นายอิทธิกร นาคพิทักษ์", position: "พนักงานจ้างเหมาขับรถยนต์" },
+            { name: "นายเอกชัย ปิ่นอมร", position: "คนงานทั่วไป" },
+            { name: "นายเพชรชัย วรบุตร", position: "พนักงานขับรถยนต์" },
+            { name: "นายอาฮาด นาบสนั่น", position: "คนงานทั่วไป" },
+            { name: "นายพูนทวี พลพิพัฒน์ดี", position: "คนงาน(ขับรถบรรทุกน้ำ)" },
+            { name: "นายนพพร พลพิพัฒน์ดี", position: "พนักงานขับรถกู้ชีพ" },
+            { name: "นายณัฐวรรธน์ วรชัยมลล์", position: "คนงานทั่วไป" },
+            { name: "นายสุริยา ม่วงเมือง", position: "คนงานทั่วไป" },
+            { name: "นายชนก พลพิพัฒน์ดี", position: "พนักงานขับเครื่องจักรกลขนาดเบา" },
+            { name: "นายพิเชตน์ หีบเพชร", position: "พนักงานขับรถยนต์" },
+            { name: "นายไพทูล สุทธิผล", position: "พนักงานจ้างเหมาขับรถขยะ" },
+            { name: "นายสมพัฒน์ ชมภูชนะ", position: "คนงานทั่วไป" },
+            { name: "นายณัฐวุฒิ แสงทอง", position: "พนักงานขับรถขยะ" }
+        ];
+
+        // 2. ฐานข้อมูลเริ่มต้นของยานพาหนะ
+        const defaultVehicles = [
+            "รถยนต์บรรทุกขยะแบบเปิดข้างเทท้าย ISUZU",
+            "รถบรรทุกขยะแบบอัดท้าย 6 ล้อ ISUZU",
+            "รถบรรทุกติดตั้งเครนไฮดรอลิคพร้อมกระเช้า ISUZU",
+            "รถบรรทุกอเนกประสงค์ 6 ล้อ HENO",
+            "รถยนต์นั่ง 4 ประตู NISSAN",
+            "รถยนต์นั่ง 4 ประตู TOYOTA",
+            "รถหน่วยปฏิบัติการกู้ชีพฉุกเฉิน TOYOTA",
+            "รถบรรทุกน้ำอเนกประสงค์ 6 ล้อ ISUZU",
+            "รถบรรทุกน้ำอเนกประสงค์ 6 ล้อ NISSAN",
+            "รถบบรทุกน้ำดับเพลิง 6 ล้อ ISUZU",
+            "รถยนต์นั่ง 4 ประตู FORD",
+            "รถตู้ TOYOTA",
+            "รถยนต์นั่ง 4 ประตู ISUZU"
+        ];
+
+        // ตรวจเซ็กและดึงข้อมูลจาก LocalStorage
+        let userList = JSON.parse(localStorage.getItem('car_app_users')) || defaultUsers;
+        let vehicleList = JSON.parse(localStorage.getItem('car_app_vehicles')) || defaultVehicles;
+        let database = JSON.parse(localStorage.getItem('car_app_requests')) || [];
+
+        let currentRole = 'User';
+
+        function saveToStorage() {
+            localStorage.setItem('car_app_users', JSON.stringify(userList));
+            localStorage.setItem('car_app_vehicles', JSON.stringify(vehicleList));
+            localStorage.setItem('car_app_requests', JSON.stringify(database));
+        }
+
+        // ฟังก์ชันโหลดและอัปเดตตัวเลือกใน Dropdown + วาดรายการ Badge จัดการลบข้อมูล
+        function initDropdowns() {
+            const userSelect = document.getElementById('form-user-select');
+            userSelect.innerHTML = '<option value="">-- เลือกรายชื่อผู้ขออนุญาต --</option>';
+            userList.forEach(user => {
+                userSelect.innerHTML += `<option value="${user.name}">${user.name}</option>`;
+            });
+
+            const vehicleSelect = document.getElementById('form-vehicle');
+            vehicleSelect.innerHTML = '<option value="">-- เลือกยานพาหนะ / รถยนต์ --</option>';
+            vehicleList.forEach(plate => {
+                vehicleSelect.innerHTML += `<option value="${plate}">${plate}</option>`;
+            });
+
+            document.getElementById('form-position').value = '';
+
+            // เรนเดอร์ Badge รายชื่อในแผงจัดการ
+            const userBadges = document.getElementById('user-badges-container');
+            userBadges.innerHTML = '';
+            userList.forEach((user, index) => {
+                userBadges.innerHTML += `
+                    <button type="button" onclick="deleteUser(${index})" class="bg-blue-50 hover:bg-red-50 hover:text-red-700 text-blue-700 text-[11px] px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1 transition-colors" title="คลิกเพื่อลบ">
+                        ${user.name} <span class="text-slate-400">×</span>
+                    </button>`;
+            });
+
+            // เรนเดอร์ Badge รถยนต์ในแผงจัดการ
+            const vehicleBadges = document.getElementById('vehicle-badges-container');
+            vehicleBadges.innerHTML = '';
+            vehicleList.forEach((plate, index) => {
+                vehicleBadges.innerHTML += `
+                    <button type="button" onclick="deleteVehicle(${index})" class="bg-emerald-50 hover:bg-red-50 hover:text-red-700 text-emerald-700 text-[11px] px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1 transition-colors" title="คลิกเพื่อลบ">
+                        ${plate} <span class="text-slate-400">×</span>
+                    </button>`;
+            });
+        }
+
+        // ฟังก์ชันอัปเดตฟิลด์ตำแหน่งโดยอัตโนมัติเมื่อเลือกชื่อใน Dropdown
+        function updatePositionField() {
+            const selectedName = document.getElementById('form-user-select').value;
+            const userObj = userList.find(u => u.name === selectedName);
+            if (userObj) {
+                document.getElementById('form-position').value = userObj.position;
+            } else {
+                document.getElementById('form-position').value = '';
+            }
+        }
+
+        // ฟังก์ชันเพิ่มรายชื่อบุคลากรใหม่
+        function addUser() {
+            const nameInput = document.getElementById('setup-user-name');
+            const posInput = document.getElementById('setup-user-position');
+            const nameVal = nameInput.value.trim();
+            const posVal = posInput.value.trim();
+
+            if (!nameVal || !posVal) {
+                alert("กรุณากรอกทั้ง ชื่อ-นามสกุล และ ตำแหน่ง ในช่องตั้งค่าระบบให้ครบถ้วนก่อนครับ");
+                return;
+            }
+
+            userList.push({ name: nameVal, position: posVal });
+            saveToStorage();
+            nameInput.value = '';
+            posInput.value = '';
+            initDropdowns(); 
+            alert(`🎉 บันทึกคุณ ${nameVal} เรียบร้อยแล้ว`);
+        }
+
+        // ฟังก์ชันเพิ่มยานพาหนะใหม่
+        function addVehicle() {
+            const plateInput = document.getElementById('setup-vehicle-plate');
+            const plateVal = plateInput.value.trim();
+            
+            if (!plateVal) {
+                alert("กรุณากรอกข้อมูลยานพาหนะในช่องตั้งค่าระบบก่อนครับ");
+                return;
+            }
+
+            vehicleList.push(plateVal);
+            saveToStorage();
+            plateInput.value = '';
+            initDropdowns(); 
+            alert(`🎉 บันทึกยานพาหนะ ${plateVal} เรียบร้อยแล้ว`);
+        }
+
+        function deleteUser(index) {
+            if (confirm(`คุณต้องการลบรายชื่อ "${userList[index].name}" ใช่หรือไม่?`)) {
+                userList.splice(index, 1);
+                saveToStorage();
+                initDropdowns();
+            }
+        }
+
+        function deleteVehicle(index) {
+            if (confirm(`คุณต้องการลบยานพาหนะ "${vehicleList[index]}" ใช่หรือไม่?`)) {
+                vehicleList.splice(index, 1);
+                saveToStorage();
+                initDropdowns();
+            }
+        }
+
+        // ฟังก์ชันสลับสิทธิ์การมองเห็น (Role Switcher)
+        function switchRole(role) {
+            currentRole = role;
+            const roles = ['User', 'Head', 'Deputy', 'Approver'];
+            roles.forEach(r => {
+                const btn = document.getElementById(`btn-role-${r}`);
+                if (r === role) {
+                    btn.className = "px-4 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-sm";
+                } else {
+                    btn.className = "px-4 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border";
+                }
+            });
+
+            if (role === 'User') {
+                document.getElementById('panel-form').classList.remove('hidden');
+                document.getElementById('panel-form-disabled').classList.add('hidden');
+            } else {
+                document.getElementById('panel-form').classList.add('hidden');
+                document.getElementById('panel-form-disabled').classList.remove('hidden');
+            }
+            renderTable();
+        }
+
+        // ฟังก์ชันส่งฟอร์ม (Step 1)
+        function submitForm(event) {
+            event.preventDefault();
+            const selectedUser = document.getElementById('form-user-select').value;
+            if (!selectedUser) {
+                alert("กรุณาเลือกผู้ขออนุญาตก่อนส่งฟอร์มครับ");
+                return;
+            }
+
+            const now = new Date();
+            const newRequest = {
+                id: Math.floor(1000 + Math.random() * 9000),
+                name: selectedUser,
+                position: document.getElementById('form-position').value,
+                vehicle: document.getElementById('form-vehicle').value,
+                destination: document.getElementById('form-destination').value,
+                passengers: document.getElementById('form-passengers').value,
+                purpose: document.getElementById('form-purpose').value,
+                start: document.getElementById('form-start').value,
+                end: document.getElementById('form-end').value,
+                status: 'Pending_Head',
+                reject_reason: '',
+                date_created: now.toISOString().split('T')[0]
+            };
+
+            database.unshift(newRequest);
+            saveToStorage();
+            document.getElementById('carRequestForm').reset();
+            document.getElementById('form-position').value = '';
+            alert("🚀 ส่งคำขอใช้รถเข้าสู่ระบบเรียบร้อยแล้ว!");
+            renderTable();
+        }
+
+        // ฟังก์ชันจัดการ Workflow (อนุมัติ / ปฏิเสธ)
+        function actionWorkflow(id, action, currentStep) {
+            const item = database.find(req => req.id === id);
+            if (!item) return;
+
+            if (action === 'reject') {
+                let reason = prompt("❌ กรุณากรอกเหตุผลในการไม่อนุมัติ/ปฏิเสธ:");
+                if (reason === null) return;
+                if (!reason.trim()) {
+                    alert("จำเป็นต้องระบุเหตุผลในการปฏิเสธคำขอ!");
+                    return;
+                }
+                item.status = 'Rejected';
+                item.reject_reason = reason;
+            } else {
+                if (currentStep === 'Head') item.status = 'Pending_Deputy';
+                else if (currentStep === 'Deputy') item.status = 'Pending_Mayor';
+                else if (currentStep === 'Approver') item.status = 'Approved';
+            }
+            saveToStorage();
+            renderTable();
+        }
+
+        // ฟังก์ชันลบรายการใบคำขอออกจากระบบเด็ดขาด
+        function deleteRequest(id) {
+            if (confirm(`คุณต้องการลบใบคำขอรหัส #${id} ออกจากระบบเด็ดขาดใช่หรือไม่? ข้อมูลจะหายไปถาวร`)) {
+                database = database.filter(item => item.id !== id);
+                saveToStorage();
+                renderTable();
+            }
+        }
+
+        // ฟังก์ชันวาดตารางผลลัพธ์
+        function renderTable() {
+            const tbody = document.getElementById('request-table-body');
+            tbody.innerHTML = '';
+
+            if (database.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-slate-400">ยังไม่มีข้อมูลในระบบ</td></tr>`;
+                return;
+            }
+
+            database.forEach(req => {
+                let badge = '';
+                if (req.status === 'Pending_Head') badge = '<span class="px-2 py-1 text-xs rounded-full bg-amber-100 text-amber-800 font-medium">รอหัวหน้าหน่วยงาน</span>';
+                else if (req.status === 'Pending_Deputy') badge = '<span class="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800 font-medium">รอปลัดเห็นชอบ</span>';
+                else if (req.status === 'Pending_Mayor') badge = '<span class="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800 font-medium">รอนายกฯ อนุมัติ</span>';
+                else if (req.status === 'Approved') badge = '<span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 font-medium">✨ อนุมัติแล้ว</span>';
+                else if (req.status === 'Rejected') badge = `<span class="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800 font-medium" title="${req.reject_reason}">❌ ไม่อนุมัติ</span>`;
+
+                let actionUi = '';
+                if (currentRole === 'Head' && req.status === 'Pending_Head') {
+                    actionUi = `<div class="flex gap-1 justify-center"><button onclick="actionWorkflow(${req.id}, 'approve', 'Head')" class="bg-emerald-500 text-white px-2 py-1 rounded text-xs hover:bg-emerald-600 transition-colors">เห็นชอบ</button><button onclick="actionWorkflow(${req.id}, 'reject', 'Head')" class="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600 transition-colors">ปฏิเสธ</button></div>`;
+                } else if (currentRole === 'Deputy' && req.status === 'Pending_Deputy') {
+                    actionUi = `<div class="flex gap-1 justify-center"><button onclick="actionWorkflow(${req.id}, 'approve', 'Deputy')" class="bg-emerald-500 text-white px-2 py-1 rounded text-xs hover:bg-emerald-600 transition-colors">กลั่นกรองแล้ว</button><button onclick="actionWorkflow(${req.id}, 'reject', 'Deputy')" class="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600 transition-colors">ปฏิเสธ</button></div>`;
+                } else if (currentRole === 'Approver' && req.status === 'Pending_Mayor') {
+                    actionUi = `<div class="flex gap-1 justify-center"><button onclick="actionWorkflow(${req.id}, 'approve', 'Approver')" class="bg-green-600 text-white px-2 py-1 rounded text-xs font-bold hover:bg-green-700 transition-colors">(/) อนุญาต</button><button onclick="actionWorkflow(${req.id}, 'reject', 'Approver')" class="bg-red-600 text-white px-2 py-1 rounded text-xs font-bold hover:bg-red-700 transition-colors">(/) ไม่อนุมัติ</button></div>`;
+                } else {
+                    actionUi = `<span class="text-slate-400 text-xs block mb-1">รอตามลำดับขั้น</span>`;
+                }
+
+                // ปุ่มพิมพ์ PDF และปุ่มลบเด็ดขาดข้อมูล
+                let additionalButtons = `<div class="flex gap-1 justify-center mt-1">`;
+                if (req.status === 'Approved' || req.status === 'Rejected' || req.status === 'Pending_Mayor' || req.status === 'Pending_Deputy') {
+                    additionalButtons += `<button onclick="exportToPDF(${req.id})" class="bg-slate-800 text-white text-[11px] px-2 py-0.5 rounded hover:bg-slate-900 transition-colors">📄 พิมพ์ PDF</button>`;
+                }
+                additionalButtons += `<button onclick="deleteRequest(${req.id})" class="bg-red-50 text-red-600 text-[11px] px-1.5 py-0.5 rounded border border-red-200 hover:bg-red-100 transition-colors" title="ลบข้อมูลเด็ดขาด">🗑️ ลบ</button>`;
+                additionalButtons += `</div>`;
+
+                actionUi += additionalButtons;
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-4 px-4">
+                            <span class="font-bold text-slate-800">#${req.id} ${req.name}</span>
+                            <div class="text-xs text-slate-500">ตำแหน่ง: ${req.position}</div>
+                            <div class="text-xs text-slate-600 bg-slate-100 rounded px-2 py-0.5 mt-1 inline-block">🚗 ${req.vehicle}</div>
+                        </td>
+                        <td class="py-4 px-4 text-xs text-slate-600">
+                            <div><b>📍 ไป:</b> ${req.destination} (${req.passengers} คน)</div>
+                            <div><b>📝 งาน:</b> ${req.purpose}</div>
+                            <div class="text-slate-500 text-[11px] mt-1">🕒 เริ่ม: ${new Date(req.start).toLocaleString('th-TH')}</div>
+                            <div class="text-slate-500 text-[11px]">🕒 ถึง: ${new Date(req.end).toLocaleString('th-TH')}</div>
+                        </td>
+                        <td class="py-4 px-4">${badge} ${req.reject_reason ? `<div class="text-[11px] text-red-600 italic mt-1">"${req.reject_reason}"</div>` : ''}</td>
+                        <td class="py-4 px-4 text-center">${actionUi}</td>
+                    </tr>`;
+            });
+        }
+
+        // ฟังก์ชันออกรายงาน PDF หน้าตาตามแบบฟอร์มกระดาษจริงของทางราชการ
+        function exportToPDF(id) {
+            const req = database.find(item => item.id === id);
+            if (!req) return;
+
+            const dateObj = new Date(req.date_created);
+            const monthsTh = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+            
+            // ใส่ข้อมูลลงใน PDF Template Container
+            document.getElementById('pdf-day').innerText = dateObj.getDate();
+            document.getElementById('pdf-month').innerText = monthsTh[dateObj.getMonth()];
+            document.getElementById('pdf-year').innerText = dateObj.getFullYear() + 543;
+
+            document.getElementById('pdf-name').innerText = req.name;
+            document.getElementById('pdf-name-sub').innerText = req.name;
+            document.getElementById('pdf-position').innerText = req.position;
+            document.getElementById('pdf-vehicle').innerText = req.vehicle;
+            document.getElementById('pdf-destination').innerText = req.destination;
+            document.getElementById('pdf-purpose').innerText = req.purpose;
+            document.getElementById('pdf-passengers').innerText = req.passengers;
+            document.getElementById('pdf-start').innerText = new Date(req.start).toLocaleString('th-TH');
+            document.getElementById('pdf-end').innerText = new Date(req.end).toLocaleString('th-TH');
+
+            // จัดการลายเซ็นและความเห็นในขั้นของหัวหน้าหน่วยงาน
+            if (req.status !== 'Pending_Head') {
+                document.getElementById('pdf-sig-head').innerText = "ฐิติมา ชุมนุม";
+                document.getElementById('pdf-comment-head').innerText = "เห็นชอบ - ตรวจสอบแล้วเห็นควรอนุญาตตามคำขอ";
+            } else {
+                document.getElementById('pdf-sig-head').innerText = "........................";
+                document.getElementById('pdf-comment-head').innerText = "รอการตรวจสอบ...";
+            }
+
+            // จัดการลายเซ็นและความเห็นในขั้นของปลัดเทศบาล
+            if (req.status === 'Pending_Mayor' || req.status === 'Approved') {
+                document.getElementById('pdf-sig-deputy').innerText = "วัชรวิชญ์ ปฐมเมธีพัฒน์";
+                document.getElementById('pdf-comment-deputy').innerText = "เห็นชอบ - ผ่านการกลั่นกรองตามเกณฑ์ระเบียบ";
+            } else {
+                document.getElementById('pdf-sig-deputy').innerText = "........................";
+                document.getElementById('pdf-comment-deputy').innerText = "รอการเห็นชอบ...";
+            }
+
+            // จัดการลายเซ็นและการตัดสินใจขั้นสุดท้าย (นายกฯ / รองนายกฯ)
+            const decisionBox = document.getElementById('pdf-final-decision');
+            if (req.status === 'Approved') {
+                decisionBox.innerHTML = "[ ✓ ] อนุญาต &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [  ] ไม่อนุญาต เพราะ ........................................";
+                document.getElementById('pdf-sig-approver').innerText = "วุฒิพงษ์ นาวาลอย";
+            } else if (req.status === 'Rejected') {
+                decisionBox.innerHTML = `[  ] อนุญาต &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ ✓ ] ไม่อนุญาต เพราะ <span class="text-red-600 font-bold underline">${req.reject_reason}</span>`;
+                document.getElementById('pdf-sig-approver').innerText = "วุฒิพงษ์ นาวาลอย";
+            } else {
+                decisionBox.innerHTML = "[  ] อนุญาต &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [  ] ไม่อนุญาต เพราะ ........................................";
+                document.getElementById('pdf-sig-approver').innerText = "........................................";
+            }
+
+            // ตั้งค่าการพิมพ์ PDF ด้วย html2pdf.js
+            const element = document.getElementById('pdf-content');
+            const opt = {
+                margin:       0,
+                filename:     `ใบอนุญาตใช้รถยนต์ส่วนกลาง_#${req.id}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            // แสดงส่วนของ Template ชั่วคราวเพื่อจับภาพ พิมพ์เสร็จแล้วกลับไปซ่อนเหมือนเดิม
+            const container = document.getElementById('pdf-template-container');
+            container.classList.remove('hidden');
+            
+            html2pdf().set(opt).from(element).save().then(() => {
+                container.classList.add('hidden');
+            });
+        }
+
+        // เริ่มต้นระบบเมื่อเปิดหน้าเว็บ
+        window.onload = function() {
+            initDropdowns();
+            renderTable();
+        };
+</script>
+</body>
+</html>
